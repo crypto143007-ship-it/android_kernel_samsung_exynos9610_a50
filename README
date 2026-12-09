@@ -1,26 +1,30 @@
-# Samsung Galaxy A50 (Exynos 9610) - Linux 5.15 Kernel Port
+# Samsung Galaxy A50 (Exynos 9610) — Linux 5.15.211
 
-Proyecto de investigación y desarrollo enfocado en portar el Samsung Galaxy A50 (Exynos 9610) desde su kernel original Linux 4.14 hacia Linux 5.15.
+Research and development project to bring the existing Linux 5.15.211 kernel source to the Samsung Galaxy A50 (SM-A505F, Exynos 9610), targeting Android 17 / One UI 9.
 
-## Objetivos
+## Current status — audit in progress
 
-- Portar el kernel Linux 5.15 al Exynos 9610.
-- Mantener compatibilidad con el hardware original del Galaxy A50.
-- Adaptar controladores Samsung (CAL, PMUCAL, CMUCAL, clocks, pinctrl, etc.) a la infraestructura moderna del kernel.
-- Generar un `Image` y un `dtb.img` funcionales para ser distribuidos mediante AnyKernel3 durante la fase inicial del proyecto.
-- Documentar cada etapa del proceso para facilitar futuras investigaciones y desarrollos.
+- Kernel baseline is **Linux 5.15.211** as declared by the top-level `Makefile`.
+- Default branch at the 2026-12-09 audit: `exynos9610-port`.
+- Audit branch: `audit/5.15.211-inventory`.
+- The repository already contains substantial Samsung Exynos9610 and Galaxy A50 source material, including A50 DTS/DTSI files and Exynos9610 CAL/CMUCAL/PMUCAL data.
+- The A50 defconfig currently carries a generated-file header identifying Linux 4.14.194. It must be validated against the 5.15.211 Kconfig before being used.
+- The Samsung DTS Makefile currently lists six A50 SWA-open DTBO targets; correct SM-A505F base-DTB/DTBO selection still needs verification.
+- No GitHub Actions workflow directory or workflow runs were found in the initial inventory.
+- Kernel compilation, DTB/DTBO output, flash packaging, physical boot and hardware functions are **not yet verified**.
 
-## Estado del proyecto
+## Project rules
 
-Actualmente el proyecto se encuentra en una etapa temprana de portado, centrada en:
+- Keep Linux 5.15.211 unchanged as the baseline.
+- Continue from existing source and preserve history; do not restart the port or replace the tree.
+- Audit before modifying source. Reuse existing implementations where technically valid.
+- Use GitHub Actions for reproducible automated builds and checks.
+- Never equate a successful build with device bootability.
+- Never claim hardware functionality without physical Galaxy A50 testing.
+- Record every meaningful session in `KERNEL_5.15_MIGRATION.md`; update this README when project status or build instructions change.
 
-- Adaptación de la infraestructura base del SoC.
-- Análisis y reducción de dependencias heredadas de Samsung.
-- Compatibilidad entre Linux 4.14 y Linux 5.15.
-- Preparación del árbol para lograr la primera compilación funcional.
+## Audit and continuation
 
-## Objetivo a largo plazo
+See [KERNEL_5.15_MIGRATION.md](KERNEL_5.15_MIGRATION.md) for the evidence-based subsystem inventory, current blockers, validation state and next steps.
 
-Una vez obtenido un kernel 5.15 estable, utilizar este trabajo como base para un port completo del dispositivo, incluyendo la adaptación de Device Tree, drivers y soporte para versiones modernas de Android.
-
-> Este proyecto tiene fines educativos y de investigación. No está destinado para uso diario en su estado actual.
+The audit is ongoing. No kernel source modifications were made during the initial 2026-12-09 inventory.
