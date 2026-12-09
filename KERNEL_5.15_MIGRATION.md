@@ -13,7 +13,7 @@
 - Latest commit message: “Revise README for Samsung Galaxy A50 kernel port” (2026-07-24)
 - Kernel Makefile: `VERSION = 5`, `PATCHLEVEL = 15`, `SUBLEVEL = 211`.
 - Baseline: Linux 5.15.211. Do not change it.
-- Branch inventory: GitHub branch listing returned only `exynos9610-port`.
+- Branch inventory: GitHub branch search returned exactly two branches: `exynos9610-port` and `audit/5.15.211-inventory`; pagination completed with no further branches.
 - Tag inventory: GitHub matching-refs returned no tags.
 - Recent commit search returned three commits; full older history and all commit diffs still require deeper inspection.
 - Actions run query returned zero workflow runs.
@@ -44,7 +44,7 @@ A source file's presence alone does not establish that a driver builds, probes, 
 | Exynos9610 common clock | PARTIAL | `drivers/clk/samsung/Makefile` references `clk-exynos9610.o`; Kconfig selection, implementation dependencies and runtime operation need validation. |
 | Samsung pinctrl | PARTIAL | Samsung pinctrl Makefile has generic/Exynos ARM64 objects; actual A50 pinctrl nodes, selected config and probe behavior need audit. |
 | Galaxy A50 device tree | PARTIAL | Numerous A50 board DTS/DTSI files exist in `arch/arm64/boot/dts/samsung/`, including `exynos9610-a50_common.dtsi`, camera, sound, fingerprint, sensorhub, battery, GPIO and regional board variants. Binding/driver matching and overlay composition are unverified. |
-| DTBO build selection | BROKEN (integration gap) | `arch/arm64/boot/dts/samsung/Makefile` currently lists only six `exynos9610-a50_swa_open_*.dtbo` targets. Determine whether the target SM-A505F variant is one of these and whether required base DTB/overlay outputs are wired through parent Makefiles. Do not change until verified. |
+| DTBO build selection | PARTIAL / BOOT-CHAIN MAPPING REQUIRED | The six listed A50 SWA-open DTS sources are `/plugin/` overlays and `dtbo_exynos.cfg` maps their custom revision values. The Samsung Makefile lists those six DTBO targets but no base DTB. This alone is not a defect: the ROM may provide a vendor base DTB. Identify the exact SM-A505F base DTB and overlay selection from the target ROM/boot image before changing the Makefile. |
 | A50 defconfig | BROKEN (provenance mismatch) | `arch/arm64/configs/exynos9610-a50_core_defconfig` header identifies “Linux/arm64 4.14.194 Kernel” although the tree Makefile is 5.15.211. This is a stale inherited config/provenance warning, not proof that every option is invalid. Must regenerate/validate against 5.15 Kconfig. |
 | Android compatibility | PARTIAL | Defconfig contains PSI, cgroups, memcg swap, zsmalloc, module support and other Android-oriented options. Binder/BinderFS, SELinux, device mapper, filesystem, ZRAM and exact Android 17 vendor requirements need explicit config/dependency audit. |
 | KernelSU-Next | UNKNOWN / likely missing | No `drivers/kernelsu` directory was found and GitHub code search for KernelSU in this repository returned no results. Check alternate integration paths, patches and external workflow downloads before concluding absent. |
@@ -108,3 +108,48 @@ The repository is a substantial Linux kernel source tree, not a minimal device-o
 - Added this audit record and updated the main README to point to it.
 - No kernel source, defconfig, DTS, driver, workflow or packaging implementation was changed.
 - Next objective: complete provenance/configuration/device-tree integration audit, then implement a reproducible compile-only workflow in a separately reviewed change.
+
+
+## 9. Detailed integration audit — 2026-12-09 continuation
+
+### Live repository/branch recheck
+- Repository metadata confirms default branch `exynos9610-port`, with admin/maintain/push permissions available to the connected GitHub account.
+- Branch search and its continuation cursor returned exactly two branches: `exynos9610-port` and `audit/5.15.211-inventory`. The earlier statement that only one branch existed was incomplete and is corrected here.
+- The audit branch contains the migration record and README update. No kernel-source files were changed in this continuation.
+
+### Exynos9610 CAL/clock/pinctrl integration
+- A50 defconfig enables `CONFIG_SOC_SAMSUNG=y`, `CONFIG_CAL_IF=y`, `CONFIG_CMUCAL=y`, `CONFIG_PMUCAL=y`, `CONFIG_SOC_EXYNOS9610=y`, and `CONFIG_ACPM_DVFS=y`.
+- `drivers/soc/Kconfig` sources `drivers/soc/samsung/Kconfig`; `drivers/soc/Makefile` includes Samsung SoC objects when `CONFIG_SOC_SAMSUNG` is enabled.
+- `drivers/soc/samsung/Makefile` includes `cal-if/` when `CONFIG_CAL_IF` is enabled.
+- `drivers/soc/samsung/cal-if/Makefile` includes the Exynos9610 CAL data object under `CONFIG_SOC_EXYNOS9610`; generic CMUCAL/PMUCAL/ACPM objects are controlled by their corresponding symbols.
+- Exynos9610 directory inventory includes `cal_data.c`, CMUCAL node/QCH/SFR/VCLK/VCLK-LUT sources and headers, clock-output implementation and Exynos9610 PMUCAL headers. Presence and Kbuild reachability are verified; compilation and runtime behavior are not.
+- `drivers/clk/samsung/Makefile` references `clk-exynos9610.o` under `CONFIG_EXYNOS_ARM64_COMMON_CLK`; A50 defconfig enables that symbol. The source includes Exynos9610 CAL/CMUCAL definitions.
+- Samsung pinctrl Kconfig/Makefile exposes the generic Samsung and Exynos ARM64 implementations; A50 defconfig enables `CONFIG_PINCTRL_EXYNOS_ARM64=y`. DTS-to-driver matching and runtime GPIO behavior remain unverified.
+
+### A50 DTBO integration clarification
+- `arch/arm64/boot/dts/samsung/Makefile` lists six SWA-open DTBO outputs: revisions 00, 01, 02, 03, 04 and 06.
+- `dtbo_exynos.cfg` contains custom0/custom1 values for those six outputs.
+- The inspected `exynos9610-a50_swa_open_00.dts` begins with `/dts-v1/;` and `/plugin/;`, and includes the shared A50 common, battery, fingerprint, sensorhub, NFC and GPIO descriptions.
+- The parent ARM64 DTS Makefile includes the Samsung directory.
+- No standalone base DTB target is present in this Samsung Makefile. Because the A50 files inspected are overlays, do not label this a defect until the Android 17 ROM's base-DTB source and DTBO selection/packaging contract are established.
+- Exact SM-A505F regional/hardware overlay selection remains UNKNOWN. Do not assume SWA-open 00 is correct from the model number alone.
+
+### KernelSU-Next and build infrastructure
+- Repository code search for `KernelSU` and `kernelsu next` returned no matches. This is not conclusive proof of absence because repository code-search indexing is not confirmed.
+- Root tree inventory shows a full kernel source tree and no visible `.github/workflows/` directory. The earlier workflow-run query returned no runs. Recheck after creating a workflow; no workflow has been added in this audit.
+- The recursive tree endpoint reported truncation at 75,300 entries. Treat its output as partial and do not use it to claim a complete all-path inventory.
+
+### Updated technical conclusions
+1. CAL/CMUCAL/PMUCAL have meaningful Kconfig and Makefile integration and are enabled by the current A50 defconfig; compile validation remains outstanding.
+2. Exynos9610 clock support is explicitly referenced and selected in the defconfig; compile/probe validation remains outstanding.
+3. Samsung Exynos ARM64 pinctrl integration is selected; actual A50 pinctrl/GPIO coverage remains outstanding.
+4. Six A50 SWA-open DTBO targets and their config entries exist. The missing base-DTB target in this directory is not independently a failure; boot-chain mapping is required.
+5. The 4.14.194 generated defconfig header remains a provenance/configuration warning. Run `make olddefconfig` against this exact 5.15.211 tree in a controlled build environment and review the full config diff before using it.
+6. No source, defconfig, DTS, driver or workflow implementation was changed during this audit pass.
+
+### Next audit sequence
+- Complete Samsung driver/Kconfig/Makefile reachability inventory, prioritizing regulator, power-domain, PMU, cpufreq/devfreq, thermal, MMC/UFS, USB, display, camera, audio, sensorhub, NFC, fingerprint and modem interfaces.
+- Trace important compatible strings from A50 DTS/DTSI files to the actual driver implementations.
+- Identify the target ROM's stock boot image, base DTB/DTBO table and expected boot image format; establish exact SM-A505F board/revision mapping.
+- Compare the imported source tree and Samsung changes against authoritative source provenance; current commit history is too short to prove upstream/vendor ancestry.
+- Only after audit: prepare a dedicated compile-only GitHub Actions workflow and run defconfig normalization plus kernel/DTBO builds. Do not package or flash until build artifacts and boot image layout are verified.
