@@ -6,10 +6,10 @@ Research and development project to bring the existing Linux 5.15.211 kernel sou
 
 - Kernel baseline is **Linux 5.15.211** as declared by the top-level `Makefile`.
 - Default branch at the 2026-12-09 audit: `exynos9610-port`.
-- Audit branch: `audit/5.15.211-inventory`.
+- Audit branch: `audit/5.15.211-inventory` (the live branch inventory contains these two branches).
 - The repository already contains substantial Samsung Exynos9610 and Galaxy A50 source material, including A50 DTS/DTSI files and Exynos9610 CAL/CMUCAL/PMUCAL data.
 - The A50 defconfig currently carries a generated-file header identifying Linux 4.14.194. It must be validated against the 5.15.211 Kconfig before being used.
-- The Samsung DTS Makefile currently lists six A50 SWA-open DTBO targets; correct SM-A505F base-DTB/DTBO selection still needs verification.
+- The Samsung DTS Makefile lists six A50 SWA-open plugin DTBO targets with a matching revision config. The exact SM-A505F base-DTB and overlay selection still needs ROM boot-chain verification.
 - No GitHub Actions workflow directory or workflow runs were found in the initial inventory.
 - Kernel compilation, DTB/DTBO output, flash packaging, physical boot and hardware functions are **not yet verified**.
 
@@ -27,4 +27,4 @@ Research and development project to bring the existing Linux 5.15.211 kernel sou
 
 See [KERNEL_5.15_MIGRATION.md](KERNEL_5.15_MIGRATION.md) for the evidence-based subsystem inventory, current blockers, validation state and next steps.
 
-The audit is ongoing. No kernel source modifications were made during the initial 2026-12-09 inventory.
+The audit is ongoing. The 2026-12-09 continuation verified additional Samsung Kconfig/Makefile integration and DTBO overlay structure. No kernel source modifications were made.
