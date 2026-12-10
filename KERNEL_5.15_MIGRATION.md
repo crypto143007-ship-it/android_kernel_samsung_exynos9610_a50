@@ -233,3 +233,9 @@ The repository is a substantial Linux kernel source tree, not a minimal device-o
 - Trace `samsung,exynos-pmu` and `samsung,exynos9-chipid` to actual match tables and confirm whether the syscon-only fallback is sufficient.
 - Do not normalize or rewrite the defconfig until these undefined/stale options are catalogued; preserve a before/after config diff in the eventual GitHub Actions audit artifact.
 - No source, defconfig, DTS, driver or workflow files have been changed in this pass; this section records findings only.
+
+### Additional PMIC / charger / MUIC coverage check
+- The `drivers/mfd/` directory inventory contains `sec-core.c` but no `s2mpu09` or `sm5713` MFD source file. The full `drivers/mfd/Kconfig` text contains no definitions for `MFD_S2MPU09` or `MFD_SM5713`, and `drivers/mfd/Makefile` has no corresponding object entries.
+- The `drivers/power/supply/` inventory contains no SM5713-specific charger implementation. The inspected `drivers/extcon/` and `drivers/usb/typec/` inventories contain no SM5713 MUIC implementation; there is no top-level `drivers/muic/` directory in the root drivers inventory.
+- This supports the unresolved-driver finding: `CONFIG_MFD_S2MPU09`, `CONFIG_MFD_SM5713` and `CONFIG_MUIC_SM5713` in the inherited defconfig do not currently have visible definitions/object paths in the conventional MFD, charger or MUIC subsystems inspected. `CONFIG_REGULATOR_S2MPU09` and `CONFIG_REGULATOR_S2MPB03` likewise lack definitions/object entries in the inspected regulator Kconfig/Makefile.
+- These findings are stronger than a filename-only check, but remain scoped to the inspected subsystem trees. Search any remaining vendor-specific directories and all Kconfig include chains before final classification. A Kconfig normalization run will be required to capture exactly which inherited symbols are dropped.
