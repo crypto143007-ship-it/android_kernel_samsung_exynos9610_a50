@@ -4,6 +4,8 @@ Research and development project to bring the existing Linux 5.15.211 kernel sou
 
 ## Current status — audit in progress
 
+- 2026-12-10: detailed inspection confirmed the Exynos9610 base DTB build path and pinctrl compatible mapping; identified three space-indented recipes in `arch/arm64/boot/Makefile` as a probable GNU Make parse blocker. No kernel source changes have been made. See the migration record for evidence and next validation steps.
+
 - Kernel baseline is **Linux 5.15.211** as declared by the top-level `Makefile`.
 - Default branch at the 2026-12-09 audit: `exynos9610-port`.
 - Audit branch: `audit/5.15.211-inventory` (the live branch inventory contains these two branches).
