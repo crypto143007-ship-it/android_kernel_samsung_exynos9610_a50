@@ -13,6 +13,7 @@ Research and development project to bring the existing Linux 5.15.211 kernel sou
 - The A50 defconfig currently carries a generated-file header identifying Linux 4.14.194. It must be validated against the 5.15.211 Kconfig before being used.
 - The Samsung DTS Makefile lists six A50 SWA-open plugin DTBO targets with a matching revision config. The exact SM-A505F base-DTB and overlay selection still needs ROM boot-chain verification.
 - No GitHub Actions workflow directory or workflow runs were found in the initial inventory.
+- Detailed audit has identified unresolved Exynos9610 PMU/power-domain OF matches and likely stale/missing S2MPU09, S2MPB03 and SM5713 MFD/regulator integration; see the migration report.
 - Kernel compilation, DTB/DTBO output, flash packaging, physical boot and hardware functions are **not yet verified**.
 
 ## Project rules
