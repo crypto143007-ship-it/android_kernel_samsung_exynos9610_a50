@@ -31,3 +31,8 @@ Research and development project to bring the existing Linux 5.15.211 kernel sou
 See [KERNEL_5.15_MIGRATION.md](KERNEL_5.15_MIGRATION.md) for the evidence-based subsystem inventory, current blockers, validation state and next steps.
 
 The audit is ongoing. The 2026-12-09 continuation verified additional Samsung Kconfig/Makefile integration and DTBO overlay structure. No kernel source modifications were made.
+
+
+## GitHub Actions audit checks
+
+A dedicated workflow now exists at `.github/workflows/a50-5.15-audit.yml` on the audit branch. It probes the ARM64 boot Makefile parser and normalizes the existing A50 defconfig against this Linux 5.15.211 tree. The workflow is an audit/validation step, not a kernel build or boot test. Check `KERNEL_5.15_MIGRATION.md` for run status and artifact findings; do not treat the expected baseline parse-defect reproduction as a fix.
