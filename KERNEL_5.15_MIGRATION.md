@@ -153,3 +153,42 @@ The repository is a substantial Linux kernel source tree, not a minimal device-o
 - Identify the target ROM's stock boot image, base DTB/DTBO table and expected boot image format; establish exact SM-A505F board/revision mapping.
 - Compare the imported source tree and Samsung changes against authoritative source provenance; current commit history is too short to prove upstream/vendor ancestry.
 - Only after audit: prepare a dedicated compile-only GitHub Actions workflow and run defconfig normalization plus kernel/DTBO builds. Do not package or flash until build artifacts and boot image layout are verified.
+
+
+## 10. Detailed integration audit — 2026-12-10 continuation
+
+### Exynos9610 pinctrl binding confirmed
+- `drivers/pinctrl/samsung/pinctrl-exynos-arm64.c` contains Exynos9610-specific bank layouts for ALIVE, CMGP, DISPAUD, FSYS, TOP and SHUB controller instances and exports `exynos9610_of_data`.
+- `drivers/pinctrl/samsung/pinctrl-samsung.c` maps the exact DT compatible `samsung,exynos9610-pinctrl` to `exynos9610_of_data`.
+- `arch/arm64/boot/dts/exynos/exynos9610.dts` declares six pin-controller nodes with that compatible. The generic binding-to-driver path is therefore present in source. A50 GPIO interrupt, suspend/resume and board pin configuration still need compile/runtime validation.
+
+### Base DTB and A50 overlays — corrected finding
+- `arch/arm64/boot/dts/exynos/Makefile` selects `exynos9610.dtb` when `CONFIG_ARCH_EXYNOS` is enabled.
+- `exynos9610.dtb` is built from `exynos9610.dts`; `dtb_exynos.cfg` packages it with custom0 `0x00000000` and custom1 `0x000000ff`.
+- `arch/arm64/boot/Makefile` builds `dtb_exynos.img` from the Exynos DTB output directory and `dtbo_exynos.img` from Samsung DTBO outputs. `scripts/Makefile.lib` defines the `mkdtbimg` command and points it at `arch/arm64/boot/dts/exynos/dtb_exynos.cfg`.
+- The previous uncertainty statement that no base-DTB target was visible is refined: the repository does build a generic Exynos9610 base DTB. What remains UNKNOWN is whether this generic base plus the selected A50 overlay is the exact pair expected by the target Android 17 / One UI 9 boot chain.
+- The Samsung DTS Makefile currently lists only six SWA-open A50 DTBOs (00, 01, 02, 03, 04, 06), although the directory also contains CIS/SER, Korean, Latin American and US A50 board DTS variants. This is a coverage/mapping risk, not yet a confirmed defect. Determine the user's stock device DTBO table, hardware revision and region before changing the target list.
+
+### Confirmed ARM64 boot Makefile syntax defect
+- In `arch/arm64/boot/Makefile`, recipe lines for `Image-dtb`, `Image.gz-dtb` and `dtb_exynos.img` begin with eight literal spaces instead of a tab.
+- The same file's other recipes use tabs. GNU Make's default recipe prefix is a tab, so these three lines are expected to cause a `missing separator` parse error when this Makefile is parsed.
+- Classification: **BROKEN — source-level Makefile syntax defect, pending controlled reproduction**. No source edit has been made. Reproduce in GitHub Actions before correcting the indentation in a separately reviewed commit.
+
+### Build configuration observations
+- The A50 defconfig enables `CONFIG_ARCH_EXYNOS`, `CONFIG_SOC_EXYNOS9610`, `CONFIG_CAL_IF`, `CONFIG_CMUCAL`, `CONFIG_PMUCAL`, `CONFIG_ACPM_DVFS`, `CONFIG_COMMON_CLK_SAMSUNG`, `CONFIG_EXYNOS_ARM64_COMMON_CLK`, `CONFIG_PINCTRL_SAMSUNG` and `CONFIG_PINCTRL_EXYNOS_ARM64`.
+- The Exynos9610 clock object is selected by the ARM64 Samsung clock Kbuild path and its implementation includes the Exynos9610 CMUCAL node/QCH/VCLK definitions. Kbuild reachability is visible; compilation and probe are untested.
+- `drivers/soc/samsung/cal-if/Makefile` includes generic CAL/CMUCAL/PMUCAL/ACPM objects under their config symbols and adds `exynos9610/cal_data.o` under `CONFIG_SOC_EXYNOS9610`. This confirms source-level object selection, not successful linking or correct firmware/PMU interaction.
+
+### Updated findings and validation
+1. Base Exynos9610 DTB generation is present; exact A50/ROM base-DTB and overlay pairing is still unknown.
+2. Exynos9610 pinctrl compatible-to-data mapping is present in source.
+3. The ARM64 boot Makefile contains three space-indented recipes and is a probable build blocker. Confirm with an isolated GitHub Actions parser/build job.
+4. Only six SWA-open A50 overlays are currently in the Samsung DTBO build list; regional variant coverage must be compared with the target device's stock DTBO metadata.
+5. Defconfig normalization, all driver builds, DTB/DTBO packaging, KernelSU-Next, Android 17 boot image compatibility and physical device boot remain untested.
+6. No kernel source, defconfig, DTS, driver or workflow file was modified in this audit continuation. Only audit documentation is being updated.
+
+### Next actions
+- Add a compile-free GitHub Actions check that runs GNU Make parsing far enough to expose the boot Makefile syntax issue; then make a dedicated, minimal whitespace correction only after capturing the failing log.
+- Inspect `scripts/Makefile.lib` and image targets in the context of the exact build invocation; verify generated `dtb_exynos.img` and `dtbo_exynos.img` contents against their config files.
+- Obtain/inspect the target stock SM-A505F boot image and DTBO metadata to identify the correct board overlay and hardware revision.
+- Continue the compatible-string-to-driver audit across PMU/regulators, thermal, UFS/MMC, USB, display, camera, audio, sensorhub, NFC, fingerprint and modem-related nodes.
