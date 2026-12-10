@@ -192,3 +192,44 @@ The repository is a substantial Linux kernel source tree, not a minimal device-o
 - Inspect `scripts/Makefile.lib` and image targets in the context of the exact build invocation; verify generated `dtb_exynos.img` and `dtbo_exynos.img` contents against their config files.
 - Obtain/inspect the target stock SM-A505F boot image and DTBO metadata to identify the correct board overlay and hardware revision.
 - Continue the compatible-string-to-driver audit across PMU/regulators, thermal, UFS/MMC, USB, display, camera, audio, sensorhub, NFC, fingerprint and modem-related nodes.
+
+
+## 11. Samsung PMU / power-domain / PMIC compatibility audit — 2026-12-10
+
+### Exynos9610 PM-domain compatible is not matched by the generic driver
+- `arch/arm64/boot/dts/exynos/exynos9610-pm-domains.dtsi` declares several power-domain nodes using `compatible = "samsung,exynos-pd"` (CAM, ISP, VIPX, G2D, G3D, DISPAUD and MFC).
+- `drivers/soc/samsung/pm_domains.c` only lists `samsung,exynos4210-pd` and `samsung,exynos5433-pd` in its OF match table. No Exynos9610 match is present in this driver.
+- `drivers/soc/samsung/Makefile` selects this generic driver under `CONFIG_EXYNOS_PM_DOMAINS`, which is enabled in the A50 defconfig. That config selection alone does not provide a match for the Exynos9610 node compatible.
+- Classification: **HIGH-PRIORITY UNMATCHED DT COMPATIBLE**. Search other driver subsystems and vendor-specific binding paths before concluding the provider is absent. If no other driver matches, the power-domain provider integration is missing.
+
+### Exynos9610 PMU / chip-ID compatible mismatches
+- The Exynos9610 base DTS contains `samsung,exynos-pmu` and `samsung,exynos9-chipid` nodes.
+- `drivers/soc/samsung/exynos-pmu.c` has OF entries for older Exynos PMU variants (including 5433 and Exynos7), but no `samsung,exynos-pmu` or Exynos9610-specific match.
+- `drivers/soc/samsung/exynos-chipid.c` has only `samsung,exynos4210-chipid` in its inspected OF match table; it does not match `samsung,exynos9-chipid`.
+- The base DTS separately declares a `samsung,exynos9610-pmu` syscon node. That syscon-compatible fallback does not itself establish that the distinct `samsung,exynos-pmu` platform node has a bound driver.
+- Classification: **HIGH-PRIORITY UNMATCHED DT COMPATIBLES** pending repository-wide driver tracing. Do not assume the generic `CONFIG_EXYNOS_PMU` and `CONFIG_EXYNOS_CHIPID` options bind these nodes.
+
+### Samsung A50 PMIC / charger driver integration gap
+- The A50 common DTS describes Samsung PMIC/charger devices including `samsung,s2mpu09mfd`, `samsung,s2mpb03pmic` and `siliconmitus,sm5713mfd`.
+- The A50 defconfig contains `CONFIG_MFD_S2MPU09=y`, `CONFIG_MFD_SM5713=y`, `CONFIG_REGULATOR_S2MPU09=y` and `CONFIG_REGULATOR_S2MPB03=y`.
+- The inspected `drivers/mfd/Kconfig` and `drivers/mfd/Makefile` do not define/select those named MFD options or corresponding S2MPU09/SM5713 source objects. The inspected `drivers/regulator/Kconfig` and `drivers/regulator/Makefile` do not define/select the S2MPU09/S2MPB03 regulator options or corresponding objects.
+- The in-tree `drivers/mfd/sec-core.c` device-ID table includes S2MPA01, S2MPS11/13/14/15 and S2MPU02, but not S2MPU09. Its MFD child tables likewise have no S2MPU09 entry.
+- The in-tree `drivers/regulator/s2mps11.c` supports S2MPU02 in addition to S2MPS variants; it is not a substitute for S2MPU09 or S2MPB03.
+- `drivers/mfd/` contains the generic SEC core but no obvious dedicated `s2mpu09` or `sm5713` MFD source file; `drivers/regulator/` contains S2MPA01/S2MPS11 regulators but no obvious S2MPU09/S2MPB03 regulator source file.
+- The exact symbols are present in the inherited defconfig, but were not found in the inspected subsystem Kconfig/Makefile definitions. They are therefore **UNRESOLVED / LIKELY STALE CONFIG ENTRIES**, and may be silently dropped by `olddefconfig` unless definitions are supplied elsewhere.
+- Classification: **CRITICAL HARDWARE INTEGRATION GAP TO RESOLVE**. Search the remaining repository (including Samsung-specific power, MUIC, charger and battery subtrees) and source provenance before writing or importing replacements. Preserve original PMIC sequencing and regulator mappings; do not substitute S2MPU02 or generic PMIC drivers.
+
+### Updated risk ranking
+1. **Build parsing:** three space-indented recipes in `arch/arm64/boot/Makefile`; controlled GNU Make reproduction still required.
+2. **PMIC/charger:** A50 DTS and defconfig reference S2MPU09, S2MPB03 and SM5713, but matching MFD/regulator Kconfig/object/OF integration is not visible in the inspected subsystem paths.
+3. **Power domains:** Exynos9610 DTS uses `samsung,exynos-pd`; generic PM-domain driver does not match it.
+4. **PMU/chip-ID:** DTS compatibles do not match the inspected generic PMU/chip-ID OF tables.
+5. **DTBO selection:** only SWA-open A50 variants are listed; the exact stock SM-A505F region/revision remains unknown.
+6. **Defconfig provenance:** generated header still says 4.14.194; normalization and full diff remain outstanding.
+
+### Next audit actions
+- Search all remaining driver/Kconfig/Makefile locations for Samsung S2MPU09, S2MPB03, SM5713, MUIC, charger and battery implementations. Confirm whether each defconfig symbol is defined and whether its object is selected.
+- Trace every `samsung,exynos-pd` node to a registered platform driver and verify the CAL/PMUCAL power on/off sequence.
+- Trace `samsung,exynos-pmu` and `samsung,exynos9-chipid` to actual match tables and confirm whether the syscon-only fallback is sufficient.
+- Do not normalize or rewrite the defconfig until these undefined/stale options are catalogued; preserve a before/after config diff in the eventual GitHub Actions audit artifact.
+- No source, defconfig, DTS, driver or workflow files have been changed in this pass; this section records findings only.
