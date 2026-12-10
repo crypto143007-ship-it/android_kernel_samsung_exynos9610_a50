@@ -1,0 +1,101 @@
+name: A50 Linux 5.15.211 audit validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/5.15.211-inventory
+    paths:
+      - ".github/workflows/a50-5.15-audit.yml"
+      - "arch/arm64/boot/Makefile"
+      - "arch/arm64/configs/exynos9610-a50_core_defconfig"
+      - "scripts/kconfig/**"
+      - "KERNEL_5.15_MIGRATION.md"
+      - "README"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a50-5.15-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  makefile-parse-probe:
+    name: Reproduce ARM64 boot Makefile parse status
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout existing 5.15.211 tree
+        uses: actions/checkout@v4
+
+      - name: Record GNU Make parse result
+        shell: bash
+        run: |
+          set +e
+          make -f arch/arm64/boot/Makefile -pn \
+            srctree="$GITHUB_WORKSPACE" \
+            obj="arch/arm64/boot" \
+            objtree="$GITHUB_WORKSPACE" \
+            > makefile-parse.log 2>&1
+          rc=$?
+          set -e
+          cat makefile-parse.log
+          if grep -Fq "missing separator" makefile-parse.log; then
+            echo "Confirmed: GNU Make reports a missing separator in the ARM64 boot Makefile."
+            echo "The probe itself passes because it reproduced the known baseline defect."
+          else
+            echo "Expected parse diagnostic was not found (make exit: $rc)." >&2
+            exit 1
+          fi
+
+      - name: Upload parse evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a50-5.15-makefile-parse-evidence
+          path: makefile-parse.log
+          if-no-files-found: error
+
+  defconfig-normalization:
+    name: Normalize A50 defconfig against Linux 5.15.211 Kconfig
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout existing 5.15.211 tree
+        uses: actions/checkout@v4
+
+      - name: Install host Kconfig dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev python3
+
+      - name: Generate and normalize A50 configuration
+        shell: bash
+        run: |
+          set -euxo pipefail
+          make -j2 O="$GITHUB_WORKSPACE/out" ARCH=arm64 exynos9610-a50_core_defconfig
+          cp "$GITHUB_WORKSPACE/out/.config" "$GITHUB_WORKSPACE/config.before"
+          make -j2 O="$GITHUB_WORKSPACE/out" ARCH=arm64 olddefconfig
+          cp "$GITHUB_WORKSPACE/out/.config" "$GITHUB_WORKSPACE/config.after"
+          diff -u "$GITHUB_WORKSPACE/config.before" "$GITHUB_WORKSPACE/config.after" \
+            > "$GITHUB_WORKSPACE/defconfig-normalization.diff" || test "$?" -eq 1
+          {
+            echo "## A50 defconfig normalization"
+            echo
+            echo "- Baseline: Linux 5.15.211"
+            echo "- Source defconfig: arch/arm64/configs/exynos9610-a50_core_defconfig"
+            echo "- Changed config lines: $(grep -Ec '^[+-]CONFIG_|^[+-]# CONFIG_' defconfig-normalization.diff || true)"
+            echo
+            echo 'See the attached diff for every normalized option.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload normalized config and diff
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a50-5.15-defconfig-normalization
+          path: |
+            out/.config
+            config.before
+            config.after
+            defconfig-normalization.diff
+          if-no-files-found: warn
