@@ -239,3 +239,26 @@ The repository is a substantial Linux kernel source tree, not a minimal device-o
 - The `drivers/power/supply/` inventory contains no SM5713-specific charger implementation. The inspected `drivers/extcon/` and `drivers/usb/typec/` inventories contain no SM5713 MUIC implementation; there is no top-level `drivers/muic/` directory in the root drivers inventory.
 - This supports the unresolved-driver finding: `CONFIG_MFD_S2MPU09`, `CONFIG_MFD_SM5713` and `CONFIG_MUIC_SM5713` in the inherited defconfig do not currently have visible definitions/object paths in the conventional MFD, charger or MUIC subsystems inspected. `CONFIG_REGULATOR_S2MPU09` and `CONFIG_REGULATOR_S2MPB03` likewise lack definitions/object entries in the inspected regulator Kconfig/Makefile.
 - These findings are stronger than a filename-only check, but remain scoped to the inspected subsystem trees. Search any remaining vendor-specific directories and all Kconfig include chains before final classification. A Kconfig normalization run will be required to capture exactly which inherited symbols are dropped.
+
+## 12. GitHub Actions audit validation workflow — 2026-12-10
+
+### Workflow added
+- Added `.github/workflows/a50-5.15-audit.yml` on `audit/5.15.211-inventory`.
+- Workflow commit: `df47343e3be2fb49353f04ea753627e7eef5701d`.
+- The workflow is scoped to the existing Linux 5.15.211 source; it does not import a new kernel tree or modify kernel source.
+- Job 1 runs a controlled GNU Make parse probe against `arch/arm64/boot/Makefile`. It expects the known `missing separator` diagnostic and uploads the log as evidence. This is a baseline-defect reproduction check, not a kernel build.
+- Job 2 generates the existing A50 defconfig using the 5.15.211 Kconfig, runs `olddefconfig`, and uploads the before/after config and normalization diff.
+- Workflow supports manual dispatch and push-triggered validation on the audit branch when relevant files change.
+- No kernel source, defconfig, DTS, driver, packaging or boot image files were changed.
+
+### Validation status at workflow creation
+- GitHub Actions did not yet return a run for the workflow commit when queried immediately after creation. Treat both jobs as **PENDING / NOT VERIFIED** until a run and its logs are inspected.
+- The Makefile parse probe is designed to pass only when it reproduces the expected `missing separator` text. A passing probe therefore confirms the baseline defect; it does not mean the Makefile is fixed.
+- The defconfig job has not yet produced an artifact. Do not infer which symbols will be removed or changed until the uploaded diff is inspected.
+
+### Next steps
+1. Confirm that GitHub Actions recognizes and starts the new workflow.
+2. Inspect both job results and download/read the parse log and defconfig normalization artifact.
+3. If the parse probe confirms the indentation defect, make a separate minimal three-line tab correction, document it, and rerun the workflow to prove the parser check no longer sees the defect. Change no other source lines in that fix.
+4. Review every defconfig normalization change before accepting any configuration cleanup.
+5. Continue the Samsung driver/compatible audit before attempting a full kernel build or flashable package.
